@@ -254,21 +254,23 @@ input:focus, select:focus, button:focus-visible { outline: 3px solid #E9C9BC; ou
     var p = first.split('-'), start = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
     start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));   // 月曜はじまり
     var p2 = last.split('-'), end = new Date(Date.UTC(+p2[0], +p2[1] - 1, +p2[2]));
-    var h = '', mon = -1, cur = new Date(start);
+    // 2026-12-03：月の見出しは「予約できる最初の日」の月から（週の月曜が前の月でも、前の月を出さない）。
+    // 月をまたぐときは「12月〜1月」と1つにまとめ、次の月の1日は「1/1」と書く。最初の日より前の月の日は空白にする
+    var fm = +p[1], lm = +p2[1];
+    var h = '<p class="mon">' + fm + '月' + (lm !== fm ? '〜' + lm + '月' : '') + '</p><div class="cal">' +
+      ['月', '火', '水', '木', '金', '土', '日'].map(function (w, i) { return '<span class="w' + (i === 5 ? ' sat' : i === 6 ? ' sun' : '') + '">' + w + '</span>'; }).join('');
+    var cur = new Date(start);
     while (cur <= end || (cur.getUTCDay() + 6) % 7 !== 0) {
-      if ((cur.getUTCDay() + 6) % 7 === 0) {
-        var m = cur.getUTCMonth();
-        var endW = new Date(cur); endW.setUTCDate(endW.getUTCDate() + 6);
-        if (m !== mon || endW.getUTCMonth() !== m) {
-          if (h) h += '</div>';
-          var mm = mon === -1 ? m : endW.getUTCMonth(); mon = mm;
-          h += '<p class="mon">' + (mm + 1) + '月</p><div class="cal">' + ['月', '火', '水', '木', '金', '土', '日'].map(function (w, i) { return '<span class="w' + (i === 5 ? ' sat' : i === 6 ? ' sun' : '') + '">' + w + '</span>'; }).join('');
-        }
-      }
       var ds = cur.toISOString().slice(0, 10), list = data.byDay[ds] || [];
+      if (ds < first && cur.getUTCMonth() + 1 !== fm) {
+        h += '<span></span>';
+        cur.setUTCDate(cur.getUTCDate() + 1);
+        continue;
+      }
       var fit = zone && list.some(zone.fit);
+      var dn = cur.getUTCDate() === 1 && ds > first ? (cur.getUTCMonth() + 1) + '/1' : cur.getUTCDate();
       h += '<button type="button" data-d="' + ds + '"' + (list.length ? '' : ' disabled') + ' class="' + (ds === day ? 'sel' : fit ? 'fit' : '') + '" aria-label="' + label(ds) + (list.length ? ' 空きあり' : ' 空きなし') + '">' +
-        '<span class="d">' + cur.getUTCDate() + '</span><span class="c">' + (list.length ? '○' : '') + '</span></button>';
+        '<span class="d">' + dn + '</span><span class="c">' + (list.length ? '○' : '') + '</span></button>';
       cur.setUTCDate(cur.getUTCDate() + 1);
       if (cur > end && (cur.getUTCDay() + 6) % 7 === 0) break;
     }
