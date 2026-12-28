@@ -105,7 +105,7 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
 
     <div class="res hide" id="res">
       <p class="small hide" id="again">おみくじは、お一人さま1回です。結果はこちらです。</p>
-      <div class="gift"><div class="lb" id="gLb">お年玉</div><div class="nm" id="gNm"></div><div class="sb" id="gSb"></div><div class="nt hide" id="gNt">※はじめての方向けの、無料のお試しです。<br>ほかの特典にも替えられます。</div></div>
+      <div class="gift"><div class="lb" id="gLb">お年玉</div><div class="nm" id="gNm"></div><div class="sb" id="gSb"></div><div class="nt hide" id="gNt">※ほかの特典にも替えられます。</div></div>
       <p class="show hide" id="thanks">今年も、Pawでお待ちしています</p>
       <div id="todo">
         <p class="show">この画面をスタッフにお見せください</p>
@@ -153,7 +153,7 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
       if (q.demo === 'kichi') { d.rank = '吉'; d.word = '来るたびに、\n気分が上がる年。'; d.hint = 'お友だちを誘って、一緒に1回。'; d.gift = ''; d.sub = ''; d.need = false; }
       if (act === 'state') return Promise.resolve(q.demo === 'done' ? (d.done = true, d.day = '1月10日', d.again = true, d) : { ok: true, fresh: true });
       if (act === 'confirm') { d.done = true; d.day = '1月10日'; d.others = []; }
-      if (act === 'swap') { d.rank = '壱'; d.gift = 'パーソナル 1回券'; d.sub = 'トレーナーと1対1'; d.word = '始めた一歩が、\nいちばん伸びる年。'; }
+      if (act === 'swap') { d.rank = '壱'; d.gift = 'パーソナル お試し券'; d.sub = 'トレーナーと1対1'; d.word = '始めた一歩が、\nいちばん伸びる年。'; }
       return new Promise(function (r) { setTimeout(function () { r(d); }, 300); });
     }
     var body = { act: act, s: q.s, u: q.u, e: q.e, g: q.g, k: q.k, a: q.a || '', t: q.t ? 1 : 0 };
