@@ -65,6 +65,23 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
 .swap{display:flex;flex-direction:column;gap:8px}
 .err{color:var(--red2);font-size:12.5px;text-align:center;margin:0}
 .msg{padding:60px 26px;text-align:center;font-size:15px;line-height:2;white-space:pre-line}
+/* QRから直接開いたとき：ごあいさつ → アンケート（2026-12-29） */
+.wel{padding:0 0 30px;display:flex;flex-direction:column;align-items:center}
+.wel img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#f3e9d6}
+.wel .lead{font-family:var(--min);font-weight:800;font-size:18px;line-height:1.7;text-align:center;margin:22px 22px 0;white-space:pre-line}
+.wel .note{font-size:12.5px;color:var(--mute);text-align:center;margin:6px 22px 18px}
+.wel .btn{width:calc(100% - 44px)}
+.qv{padding:26px 22px 34px}
+.qv .step{font-family:var(--en);font-size:11px;letter-spacing:.2em;color:var(--gold);font-weight:600;text-align:center}
+.qv .bar{height:3px;background:var(--line);margin:10px 0 22px;border-radius:2px;overflow:hidden}
+.qv .bar i{display:block;height:100%;background:var(--red2);transition:width .3s ease}
+.qv .pre{font-size:13.5px;line-height:1.8;text-align:center;margin:0 0 18px;white-space:pre-line}
+.qv .qt{font-family:var(--min);font-weight:800;font-size:clamp(15.5px,5vw,19px);line-height:1.6;text-align:center;white-space:pre-line;margin:0}
+.qv .pick{font-size:11.5px;color:var(--mute);text-align:center;margin:6px 0 16px}
+.qv .opts{display:flex;flex-direction:column;gap:9px}
+.qv .opt{display:block;width:100%;background:#fff;color:var(--ink);border:1.5px solid var(--red2);border-radius:6px;padding:13px 6px;font-family:inherit;font-size:clamp(12px,3.7vw,14px);font-weight:700;line-height:1.5;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qv .opt:active{background:#fdf0ee}
+.qv .prev{display:block;margin:18px auto 0;background:none;border:0;color:var(--mute);font-family:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){.shaking .tube{animation:none}.fuda.open{animation:none;transform:none;opacity:1}}
 </style>
@@ -74,6 +91,24 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
   <div class="top"><div class="en">OMIKUJI 2027</div><div class="shop" id="shop">Paw women's fitness</div></div>
 
   <div id="vMsg" class="msg hide"></div>
+
+  <div id="vWel" class="wel hide">
+    <img src="https://nagi-sketch.github.io/paw-line-assets/omi_newyear.jpg" alt="あけましておめでとうございます">
+    <p class="lead">アンケートにお答えいただくと、
+Pawおみくじを1回引けます。</p>
+    <p class="note">5問・選ぶだけで、1分ほどです</p>
+    <button class="btn" id="welGo" type="button">アンケートに回答する</button>
+  </div>
+
+  <div id="vQ" class="qv hide">
+    <div class="step" id="qStep"></div>
+    <div class="bar" id="qBarBox"><i id="qBar"></i></div>
+    <p class="pre hide" id="qPre"></p>
+    <p class="qt" id="qTitle"></p>
+    <p class="pick">ひとつ選んでタップ</p>
+    <div class="opts" id="qOpts"></div>
+    <button class="prev hide" id="qPrev" type="button">ひとつ前の質問に戻る</button>
+  </div>
 
   <div id="vMain">
     <div class="stage" id="stage">
@@ -133,7 +168,12 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
 <script>
 (function () {
   var q = {};
-  location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+  function readQuery(s) { String(s || '').replace(/^\?/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); }
+  readQuery(location.search);
+  // QRから開いたとき（LIFF）、最初はURLが「liff.state=（元の?s=…）」の形で届く。中身も読む
+  if (q['liff.state']) readQuery(q['liff.state']);
+  // LIFF＝店頭のQRからこのページを直接開いた（トークを通らない）。どの方かは LINE のログインで見分ける
+  var LIFF = !!q.l, idToken = '';
   var $ = function (id) { return document.getElementById(id); };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var stage = $('stage'), view = null, busy = false;
@@ -156,13 +196,18 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
       if (act === 'swap') { d.rank = '壱'; d.gift = 'パーソナル お試し券'; d.sub = 'トレーナーと1対1'; d.word = '始めた一歩が、\nいちばん伸びる年。'; }
       return new Promise(function (r) { setTimeout(function () { r(d); }, 300); });
     }
-    var body = { act: act, s: q.s, u: q.u, e: q.e, g: q.g, k: q.k, a: q.a || '', t: q.t ? 1 : 0 };
+    var body = LIFF ? { act: act, s: q.s, idt: idToken, k: q.k, a: q.a || '', t: q.t ? 1 : 0 }
+      : { act: act, s: q.s, u: q.u, e: q.e, g: q.g, k: q.k, a: q.a || '', t: q.t ? 1 : 0 };
     for (var k in (extra || {})) body[k] = extra[k];
     // 本文は文字のまま送る（Apps Script が受け取れる形。予約ページと同じ）
     return fetch(q.api + '?api=omikuji', { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); });
   }
-  function message(t) { $('vMain').classList.add('hide'); var m = $('vMsg'); m.textContent = t; m.classList.remove('hide'); }
-  var RETRY = '\n\nLINEのトークで、もう一度\n「Pawおみくじを引く」と\n送ってください。';
+  var VIEWS = ['vMsg', 'vWel', 'vQ', 'vMain'];
+  function view_(id) { VIEWS.forEach(function (v) { $(v).classList.toggle('hide', v !== id); }); window.scrollTo(0, 0); }
+  function message(t) { $('vMsg').textContent = t; view_('vMsg'); }
+  var RETRY = LIFF ? '\n\nお手数ですが、もう一度\nQRコードを読み取ってください。'
+    : '\n\nLINEのトークで、もう一度\n「Pawおみくじを引く」と\n送ってください。';
+  if (LIFF) $('back').textContent = '結果は、同じQRコードを読み取ると、もう一度見られます。';
   function fail(d) {
     if (d && d.err === 'closed') return message(d.msg.replace('🎍', ''));
     if (d && d.err === 'expired') return message('このページの期限が切れました。' + RETRY);
@@ -266,13 +311,83 @@ html,body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--sa
   });
   $('swOpen').addEventListener('click', function () { $('swList').classList.toggle('hide'); });
 
-  // 開いたとき：もう引いていれば結果を出す
-  if (!q.demo && (!q.api || !q.s || !q.u || !q.g)) { fail(null); return; }
-  api('state').then(function (d) {
-    if (d && d.ok && d.fresh) { if (q.auto) $('draw').click(); return; }
-    if (d && d.ok) return show(d, false);
-    fail(d);
-  }).catch(function () { /* 読めなくても、引くボタンは押せる */ });
+  /* ---------- QRから直接開いたとき：ごあいさつ → アンケート → 引く ---------- */
+  var QS = [], ans = [];
+  var PLAN_Q = { pre: 'ご入会、ありがとうございます。\nおみくじで、特典が1つ決まります。', title: 'ご入会のプランに、\nグループレッスン（ピラティス）は\n付いていますか？', options: ['付いている', '付いていない'] };
+  function ask(i) {
+    var isNew = q.k === 'n', x = isNew ? PLAN_Q : QS[i];
+    $('qStep').textContent = isNew ? 'ご入会のプラン' : 'アンケート ' + (i + 1) + ' ／ ' + QS.length;
+    $('qBarBox').classList.toggle('hide', isNew);
+    if (!isNew) $('qBar').style.width = Math.round((i + 1) / QS.length * 100) + '%';
+    $('qPre').classList.toggle('hide', !x.pre); $('qPre').textContent = x.pre || '';
+    $('qTitle').textContent = x.title;
+    var box = $('qOpts'); box.innerHTML = '';
+    x.options.forEach(function (label, j) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = label;
+      b.addEventListener('click', function () {
+        if (isNew) { q.a = j === 0 ? '1' : '0'; return view_('vMain'); }
+        ans[i] = j; ans.length = i + 1;
+        if (i + 1 < QS.length) return ask(i + 1);
+        q.a = ans.join('-'); view_('vMain');
+      });
+      box.appendChild(b);
+    });
+    $('qPrev').classList.toggle('hide', isNew || i === 0);
+    $('qPrev').onclick = function () { ask(i - 1); };
+    view_('vQ');
+  }
+  // まだ引いていない方：会員はごあいさつから、ご入会の方はプランの問いから
+  function begin(d) {
+    if (d.shop) $('shop').textContent = d.shop;
+    QS = d.qs || [];
+    if (q.k === 'n') return ask(0);
+    if (!QS.length) return fail(null);
+    view_('vWel');
+  }
+  $('welGo').addEventListener('click', function () { ans = []; ask(0); });
+
+  function start() {
+    api('state').then(function (d) {
+      if (d && d.ok && d.fresh) { if (LIFF || q.demo === 'q' || q.demo === 'np') return begin(d); if (q.auto) $('draw').click(); return; }
+      if (d && d.ok) { if (LIFF && d.shop) $('shop').textContent = d.shop; view_('vMain'); return show(d, false); }
+      // ログインの期限が切れていたら、1回だけ入り直す
+      if (LIFF && d && d.err === 'expired' && window.liff && !sessionStorage.getItem('omiRe')) {
+        sessionStorage.setItem('omiRe', '1'); liff.logout(); liff.login({ redirectUri: location.href }); return;
+      }
+      fail(d);
+    }).catch(function () { if (LIFF) fail(null); /* トークから開いたときは、読めなくても引くボタンは押せる */ });
+  }
+
+  // 見た目の確かめ用：?demo=q（会員のごあいさつとアンケート）・?demo=np（ご入会のプランの問い）
+  if (q.demo === 'q' || q.demo === 'np') {
+    q.k = q.demo === 'np' ? 'n' : 'm'; $('sub').textContent = SUB[q.k];
+    begin({ shop: q.n || 'Paw 富山', qs: [
+      { title: 'Pawに通っていて、\nいちばん良いところは？', options: ['女性だけで安心', '24時間通える', 'ピラティスのレッスン', 'スタッフの声かけ', 'マシンや設備', '通いやすい場所'] },
+      { title: 'これからのPawに、\nいちばんあったらうれしいものは？', options: ['産後・子育て中でも通いやすい時間や仕組み', '結婚式など大切な日に向けた体づくり', '食事のサポート', 'ピラティスの指導資格をとる講座', 'ストレッチや体のケア', 'おうちでできるオンラインのレッスン'] }] });
+    if (q.go) ask(Number(q.go) - 1);   // ?go=2 で2問目の画面を出す
+    return;
+  }
+  if (q.demo) return start();
+  if (!LIFF) {
+    // トークのボタンから開いたとき：もう引いていれば結果を出す
+    if (!q.api || !q.s || !q.u || !q.g) { fail(null); return; }
+    return start();
+  }
+  // QRから開いたとき：LINEのログインを済ませてから始める
+  if (!q.api || !q.s || !q.k) { fail(null); return; }
+  message('読み込んでいます…');
+  var sdk = document.createElement('script');
+  sdk.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sdk.charset = 'utf-8';
+  sdk.onerror = function () { fail(null); };
+  sdk.onload = function () {
+    liff.init({ liffId: q.l }).then(function () {
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      idToken = liff.getIDToken() || '';
+      if (!idToken) return fail(null);
+      start();
+    }).catch(function () { fail(null); });
+  };
+  document.head.appendChild(sdk);
 })();
 </script>
 </body>
