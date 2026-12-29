@@ -342,6 +342,7 @@ Pawおみくじを1回引けます。</p>
     QS = d.qs || [];
     if (q.k === 'n') return ask(0);
     if (!QS.length) return fail(null);
+    if (q.d) { ans = []; return ask(0); }   // 配信のカードから開いたとき：ごあいさつは済んでいるので、アンケートから
     view_('vWel');
   }
   $('welGo').addEventListener('click', function () { ans = []; ask(0); });
